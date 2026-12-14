@@ -2,15 +2,12 @@ import argparse
 import json
 import os
 
-import matplotlib
-import matplotlib.pyplot as plt
 import pandas as pd
 
+import charts
 from data import load_csv, load_yahoo, make_fake_prices
 from strategy import stats
 from walk_forward import results_by_regime, walk_forward
-
-matplotlib.use("Agg")
 
 
 def check_gates(gates, values):
@@ -30,40 +27,6 @@ def check_gates(gates, values):
             all_passed = False
         results.append({**gate, "value": value, "passed": passed})
     return all_passed, results
-
-
-def save_charts(result, prices, folder):
-    strategy_equity = (1 + result["returns"]).cumprod()
-    market_equity = prices.loc[strategy_equity.index] / prices.loc[strategy_equity.index].iloc[0]
-
-    plt.figure(figsize=(11, 4.5))
-    plt.plot(strategy_equity, label="Strategy (walk-forward, out-of-sample)", linewidth=2)
-    plt.plot(market_equity, label="Buy & hold", alpha=0.6)
-    for date in result["windows"]["test_start"]:
-        plt.axvline(date, color="grey", linewidth=0.5, linestyle=":")
-    plt.title("Out-of-sample equity (dotted lines = new parameters chosen)")
-    plt.ylabel("Equity (start = 1.0)")
-    plt.legend()
-    plt.grid(alpha=0.3)
-    plt.tight_layout()
-    plt.savefig(f"{folder}/equity_oos.png", dpi=120)
-    plt.close()
-
-    table = result["sweep"].pivot(index="fast", columns="slow", values="sharpe")
-    plt.figure(figsize=(6, 4))
-    plt.imshow(table.values, cmap="RdYlGn")
-    plt.xticks(range(len(table.columns)), table.columns)
-    plt.yticks(range(len(table.index)), table.index)
-    for i in range(len(table.index)):
-        for j in range(len(table.columns)):
-            plt.text(j, i, f"{table.values[i, j]:.2f}", ha="center", va="center", fontsize=8)
-    plt.xlabel("slow MA")
-    plt.ylabel("fast MA")
-    plt.title("Parameter sweep: Sharpe on full history")
-    plt.colorbar()
-    plt.tight_layout()
-    plt.savefig(f"{folder}/param_sweep.png", dpi=120)
-    plt.close()
 
 
 def main():
@@ -143,7 +106,7 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     windows.to_csv(f"{args.out}/windows.csv", index=False)
     regimes.to_csv(f"{args.out}/regimes.csv")
-    save_charts(result, prices, args.out)
+    charts.save_all(result, prices, regimes, gate_results, args.out)
     print(f"Charts and tables saved to {args.out}/")
 
 
